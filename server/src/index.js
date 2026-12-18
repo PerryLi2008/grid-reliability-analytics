@@ -6,7 +6,7 @@ import { pool } from './db.js';
 await pool.query('SELECT 1');
 
 const server = createApp().listen(config.port, () => {
-  console.log(`API listening on http://localhost:${config.port}`);
+  console.log(`API listening on http://localhost:${config.port}${config.readOnly ? ' (read-only demo)' : ''}`);
 });
 
 // Finish in-flight requests and close database connections on shutdown.

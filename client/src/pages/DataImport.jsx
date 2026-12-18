@@ -4,6 +4,7 @@ import sampleCsv from '../assets/sampleOutages.csv?raw';
 import { AsyncBoundary, DataTable } from '../components/common.jsx';
 import { fmtDateTime, fmtNumber } from '../format.js';
 import { useApi } from '../hooks/useApi.js';
+import { useReadOnly } from '../hooks/useReadOnly.js';
 
 const REJECT_COLUMNS = [
   { key: 'rowNumber', header: 'Row', numeric: true },
@@ -12,6 +13,7 @@ const REJECT_COLUMNS = [
 ];
 
 export default function DataImport() {
+  const readOnly = useReadOnly();
   const [filename, setFilename] = useState('outages.csv');
   const [csv, setCsv] = useState('');
   const [result, setResult] = useState(null);
@@ -88,7 +90,7 @@ export default function DataImport() {
             <button type="button" disabled={!csv.trim() || busy} onClick={() => run(true)}>
               Validate only
             </button>
-            <button type="button" className="primary" disabled={!csv.trim() || busy} onClick={() => run(false)}>
+            <button type="button" className="primary" disabled={!csv.trim() || busy || readOnly} onClick={() => run(false)}>
               Validate and load
             </button>
           </div>

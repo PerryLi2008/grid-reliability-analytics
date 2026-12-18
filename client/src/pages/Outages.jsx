@@ -5,6 +5,7 @@ import { AsyncBoundary, Modal } from '../components/common.jsx';
 import OutageForm from '../components/OutageForm.jsx';
 import { fmtDateTime, fmtDuration, fmtNumber } from '../format.js';
 import { useApi } from '../hooks/useApi.js';
+import { useReadOnly } from '../hooks/useReadOnly.js';
 
 const PAGE_SIZE = 20;
 const NO_FILTERS = { feeder_id: '', cause_code: '', from: '', to: '' };
@@ -21,6 +22,7 @@ const COLUMNS = [
 ];
 
 export default function Outages() {
+  const readOnly = useReadOnly();
   const [searchParams] = useSearchParams();
   const [filters, setFilters] = useState({ ...NO_FILTERS, feeder_id: searchParams.get('feeder_id') ?? '' });
   const [sort, setSort] = useState({ key: 'started_at', order: 'desc' });
@@ -70,7 +72,7 @@ export default function Outages() {
           <h1>Outages</h1>
           <div className="muted">{result && `${fmtNumber(result.total)} events match`}</div>
         </div>
-        <button type="button" className="primary" onClick={() => setEditing('new')}>
+        <button type="button" className="primary" disabled={readOnly} onClick={() => setEditing('new')}>
           Log outage
         </button>
       </div>
@@ -164,7 +166,7 @@ export default function Outages() {
                         </td>
                         <td className="wrap">{row.notes}</td>
                         <td>
-                          <span className="row-actions">
+                          <span className="row-actions" hidden={readOnly}>
                             <button type="button" className="link" onClick={() => setEditing(row)}>
                               Edit
                             </button>

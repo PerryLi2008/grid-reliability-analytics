@@ -49,6 +49,10 @@
 * {
   box-sizing: border-box;
 }
+/* The hidden attribute must win over any display rule below. */
+[hidden] {
+  display: none !important;
+}
 body {
   margin: 0;
   background: var(--page);

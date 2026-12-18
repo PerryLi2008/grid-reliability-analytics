@@ -1,4 +1,5 @@
 import { NavLink, Route, Routes } from 'react-router-dom';
+import { useReadOnly } from './hooks/useReadOnly.js';
 import Dashboard from './pages/Dashboard.jsx';
 import DataImport from './pages/DataImport.jsx';
 import FeederDetail from './pages/FeederDetail.jsx';
@@ -17,6 +18,7 @@ const NAV = [
 ];
 
 export default function App() {
+  const readOnly = useReadOnly();
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -31,6 +33,11 @@ export default function App() {
         <p className="sidebar-note muted small">Demo with synthetic data. No real utility is shown.</p>
       </aside>
       <main className="main">
+        {readOnly && (
+          <div className="notice" role="status">
+            Read-only demo: you can explore everything, but changes are turned off.
+          </div>
+        )}
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/feeders" element={<Feeders />} />

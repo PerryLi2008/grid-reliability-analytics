@@ -295,6 +295,7 @@ flowchart LR
 - **Input limits:** request bodies are capped at 2 MB, CSV files at 5,000 rows, page size at 100.
 - **Headers:** `helmet` sets a content security policy and related headers.
 - **Secrets:** the database URL comes from the environment; `.env` is git-ignored.
+- **Read-only demo mode:** with `READ_ONLY_DEMO=true` one middleware refuses every request that is not a read (`403 read_only`), except a CSV dry run, which writes nothing. The rule is enforced on the server; the UI only hides its write controls to match. This is what makes a public copy safe without logins.
 - **Authentication is not implemented.** In an enterprise setting the application would sit behind the organisation's single sign-on, with the user's identity recorded on writes and write endpoints limited by role.
 - **Operations:** `/api/health` checks the database; requests are logged with status and duration; the server closes connections cleanly on `SIGTERM`; migrations are plain SQL files tracked in a table.
 

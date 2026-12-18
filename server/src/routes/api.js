@@ -82,7 +82,7 @@ api.get('/health', async (req, res) => {
 });
 
 api.get('/meta', async (req, res) => {
-  res.json(await reliability.getMeta());
+  res.json({ ...(await reliability.getMeta()), readOnly: req.app.locals.readOnly });
 });
 
 // Reliability

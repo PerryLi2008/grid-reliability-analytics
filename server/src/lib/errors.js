@@ -8,6 +8,18 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Read-only demo mode: let reads through and refuse anything that would
+ * change data. The one POST still allowed is a CSV dry run, which validates
+ * a file and writes nothing.
+ */
+export function readOnlyGuard(req, res, next) {
+  if (!req.app.locals.readOnly || ['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const isDryRun = req.method === 'POST' && req.path === '/imports/outages' && req.body?.dry_run === true;
+  if (isDryRun) return next();
+  return next(new ApiError(403, 'read_only', 'This is a read-only demo, so changes are turned off.'));
+}
+
 export const notFound = (what) => new ApiError(404, 'not_found', `${what} not found`);
 
 /** `details` is a list of { field, message } the client shows next to inputs. */

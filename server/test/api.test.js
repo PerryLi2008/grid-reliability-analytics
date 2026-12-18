@@ -295,6 +295,46 @@ describe('smart-meter data', () => {
   });
 });
 
+describe('read-only demo mode', () => {
+  const demo = () => request(createApp({ readOnly: true }));
+  const outage = {
+    feeder_id: 1,
+    cause_code: 'VEG',
+    started_at: '2025-02-20T08:00:00-05:00',
+    restored_at: '2025-02-20T09:00:00-05:00',
+    customers_interrupted: 10,
+  };
+  const csv = 'feeder_code,cause_code,started_at,restored_at,customers_interrupted\nA-101,VEG,2025-02-21T08:00:00Z,2025-02-21T09:00:00Z,5';
+
+  it('tells the client it is read-only, and is off by default', async () => {
+    assert.equal((await demo().get('/api/meta').expect(200)).body.readOnly, true);
+    assert.equal((await api().get('/api/meta').expect(200)).body.readOnly, false);
+  });
+
+  it('still serves every read', async () => {
+    await demo().get('/api/reliability/summary').expect(200);
+    await demo().get('/api/outages').expect(200);
+    await demo().get('/api/meter-data/coverage').expect(200);
+  });
+
+  it('refuses every change and leaves the data untouched', async () => {
+    const before = (await demo().get('/api/outages').expect(200)).body.total;
+    const created = await demo().post('/api/outages').send(outage).expect(403);
+    assert.equal(created.body.error.code, 'read_only');
+    await demo().put('/api/outages/1').send(outage).expect(403);
+    await demo().delete('/api/outages/1').expect(403);
+    await demo().post('/api/imports/outages').send({ csv }).expect(403);
+    await demo().post('/api/imports/outages').send({ csv, dry_run: false }).expect(403);
+    assert.equal((await demo().get('/api/outages').expect(200)).body.total, before);
+  });
+
+  it('still allows a CSV dry run, which writes nothing', async () => {
+    const { body } = await demo().post('/api/imports/outages').send({ csv, dry_run: true }).expect(200);
+    assert.equal(body.rowsValid, 1);
+    assert.equal(body.rowsLoaded, 0);
+  });
+});
+
 describe('unknown routes', () => {
   it('returns a JSON 404 under /api', async () => {
     const { body } = await api().get('/api/nope').expect(404);

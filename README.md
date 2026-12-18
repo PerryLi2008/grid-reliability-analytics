@@ -67,6 +67,8 @@ Or run the production build, where Express serves the built React app on one por
 npm run build && npm start  # http://localhost:4000
 ```
 
+To publish a copy safely, set `READ_ONLY_DEMO=true`. The API then refuses every request that would change data (a CSV dry run still works) and the UI turns its write controls off.
+
 With Docker instead of a local PostgreSQL:
 
 ```bash
@@ -140,7 +142,7 @@ Reliability endpoints accept `year` and `exclude_med=true|false`. See [docs/DESI
 npm test
 ```
 
-- **Server (49 tests):** unit tests for the modeling and ETL functions, and API tests that run every endpoint against a real PostgreSQL test database loaded with a small data set whose expected results are worked out by hand in the test file.
+- **Server (53 tests):** unit tests for the modeling and ETL functions, and API tests that run every endpoint against a real PostgreSQL test database loaded with a small data set whose expected results are worked out by hand in the test file.
 - **Client (16 tests):** formatters, the sortable table, the KPI tile and the outage form (validation, payload, server errors).
 
 The API tests rebuild the test database on each run and refuse to run against a database whose name does not end in `_test`.

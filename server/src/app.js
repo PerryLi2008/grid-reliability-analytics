@@ -3,7 +3,7 @@ import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
 import { config } from './config.js';
-import { ApiError, errorHandler } from './lib/errors.js';
+import { ApiError, errorHandler, readOnlyGuard } from './lib/errors.js';
 import { api } from './routes/api.js';
 
 /** One line per request: method, path, status and how long it took. */
@@ -16,13 +16,19 @@ function requestLog(req, res, next) {
   next();
 }
 
-export function createApp() {
+/**
+ * @param {object} [options]
+ * @param {boolean} [options.readOnly]  refuse every change; defaults to READ_ONLY_DEMO
+ */
+export function createApp({ readOnly = config.readOnly } = {}) {
   const app = express();
+  app.locals.readOnly = readOnly;
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(express.json({ limit: '2mb' }));
   if (!config.isTest) app.use('/api', requestLog);
 
+  app.use('/api', readOnlyGuard);
   app.use('/api', api);
   app.use('/api', (req, res, next) => next(new ApiError(404, 'not_found', 'No such endpoint')));
 
