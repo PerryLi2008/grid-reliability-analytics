@@ -101,6 +101,12 @@ describe('feeders and forecast', () => {
     assert.equal(body.error.code, 'insufficient_history');
     await api().get('/api/feeders/999/forecast').expect(404);
   });
+
+  it('explains why outage risk cannot be modeled on a short history', async () => {
+    // The fixture's outages span 13 months; the model needs 36.
+    const { body } = await api().get('/api/risk/feeders').expect(422);
+    assert.equal(body.error.code, 'insufficient_history');
+  });
 });
 
 describe('outage CRUD', () => {

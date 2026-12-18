@@ -32,8 +32,8 @@ export const fixture = {
     { cause_code: 'EQP', description: 'Equipment', category: 'Equipment' },
   ],
   feeders: [
-    { substationCode: 'A', code: 'A-101', voltage_kv: 13.2, customers_served: 1000, rating_mva: 8, circuit_miles: 10, overhead_pct: 80 },
-    { substationCode: 'A', code: 'A-102', voltage_kv: 13.2, customers_served: 3000, rating_mva: 10, circuit_miles: 12, overhead_pct: 60 },
+    { substationCode: 'A', code: 'A-101', voltage_kv: 13.2, customers_served: 1000, rating_mva: 8, circuit_miles: 10, overhead_pct: 80, install_year: 1980 },
+    { substationCode: 'A', code: 'A-102', voltage_kv: 13.2, customers_served: 3000, rating_mva: 10, circuit_miles: 12, overhead_pct: 60, install_year: 2005 },
   ],
   loads,
   outages: [

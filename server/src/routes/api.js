@@ -8,6 +8,7 @@ import * as imports from '../services/imports.js';
 import * as meterData from '../services/meterData.js';
 import * as outages from '../services/outages.js';
 import * as reliability from '../services/reliability.js';
+import * as risk from '../services/risk.js';
 
 // ---- Request schemas -------------------------------------------------------
 // Query-string values arrive as text, so numbers are coerced and booleans are
@@ -141,6 +142,11 @@ api.get('/feeders/:id/forecast', async (req, res) => {
   });
   if (!forecast) throw notFound('Feeder');
   res.json(forecast);
+});
+
+// Outage risk
+api.get('/risk/feeders', async (req, res) => {
+  res.json(await risk.getFeederRisk());
 });
 
 // Outage events

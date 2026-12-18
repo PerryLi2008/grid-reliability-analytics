@@ -13,6 +13,7 @@ Distribution engineers answer the same questions every month and every planning 
 - How reliable was the system, and is it getting better or worse?
 - Which feeders and which causes account for the minutes customers spent without power?
 - Which feeders will run out of capacity, and when? What if a large new load connects?
+- Which feeders are most likely to have an outage next month, and what drives that?
 - Can the meter data behind an energy report be trusted, and what changed since the last delivery?
 
 These are usually answered with spreadsheets and one-off queries. This application puts the data, the calculations and the screens in one place, with each calculation written once, tested, and explained to the user.
@@ -88,7 +89,8 @@ erDiagram
              int customers_served
              numeric rating_mva
              numeric circuit_miles
-             numeric overhead_pct }
+             numeric overhead_pct
+             int install_year }
     outage_event { bigint outage_id PK
                    int feeder_id FK
                    text cause_code FK
@@ -133,7 +135,7 @@ The database is the last line of defence, so rules that must never be broken are
 
 - `grid.v_outage` adds duration, the sustained flag (longer than 5 minutes), customer-minutes and the local outage date to each event. Every reliability query reads this view, so those definitions exist in one place.
 - `grid.meter_reading_as_of(delivery_id)` returns the reported reading for each meter and interval as of a delivery: the row from the latest delivery that has it.
-- Indices, thresholds, forecasts and coverage are computed on request. At this data size a request takes a few milliseconds, and nothing can go stale.
+- Indices, thresholds, forecasts, outage-risk scores and coverage are computed on request. At this data size a request takes a few milliseconds, and nothing can go stale.
 
 ### Meter readings are append-only
 
@@ -180,6 +182,7 @@ A later delivery never updates an earlier row. It adds rows with its own `delive
 | `GET /reliability/causes` | `year`, `exclude_med` | Sorted by SAIDI contribution |
 | `GET /reliability/feeders` | `year`, `exclude_med` | Feeder indices on the feeder's own customer count, plus its contribution to system SAIDI |
 | `GET /feeders/:id/forecast` | `horizon` (1–60), `added_mw`, `start_month`, `growth_pct` | Returns history, forecast with interval, what-if series, backtest and capacity screen |
+| `GET /risk/feeders` | none | Feeders ranked by the chance of a sustained outage next month; per-feeder drivers; held-out test against the historical rate. `422 insufficient_history` under 36 months of outage history |
 | `GET /outages` | `feeder_id`, `cause_code`, `from`, `to`, `sort`, `order`, `page`, `page_size` | `sort` is checked against a fixed list before it reaches SQL |
 | `POST /outages`, `PUT /outages/:id` | body | Shape check, then business rules, then database constraints |
 | `POST /imports/outages` | `filename`, `csv`, `dry_run` | See section 6 |
@@ -232,7 +235,32 @@ Monthly feeder peaks have a trend and a strong yearly pattern. Additive Holt-Win
 
 Rating in MW = rating in MVA × 0.95 power factor. The screen reports the first forecast month at or above 90% of rating (the planning threshold) and the first at or above 100%. A what-if applies extra compound growth and/or a block load from a start month, then runs the same screen.
 
-### 5.5 Meter data coverage
+### 5.5 Feeder outage risk
+
+The question is which feeders are most likely to have at least one sustained outage in the coming month, so that inspection and maintenance go where they matter most. The answer is a probability per feeder, a ranking, and the inputs behind each score.
+
+**Rows and inputs.** One row per feeder and month. Every input for a month comes from earlier months or is known ahead of time:
+
+| Input | Source |
+|---|---|
+| Overhead line miles, underground line miles | Feeder record |
+| Equipment age | Year of the month minus `feeder.install_year` |
+| Sustained outages in the prior 12 months | `v_outage`, months before the target only |
+| Calendar month | The target month itself |
+
+The first 12 months only feed the look-back, so 59 months of history give 47 months of rows.
+
+**Model.** Gradient-boosted decision trees for a yes/no outcome, minimising log-loss (`modeling/gradientBoosting.js`). The score is kept in log-odds. It starts at the log-odds of the overall rate; each of 300 rounds computes the gradient and curvature of the loss for every row and adds the one-split tree with the largest gain, whose two leaf values are Newton steps shrunk by a learning rate of 0.05.
+
+- Trees have a single split on purpose. The model is then a sum of one step function per input, with no interactions, and each input's contribution to a score is exact: the sum of the trees that split on it, measured against its average over the training rows. The contributions and the intercept add up to the score.
+- A step function can follow a threshold, such as risk that jumps past a certain equipment age, which a straight-line model would smooth over.
+- Settings are fixed, with no search. A side of a split must hold at least 100 rows: a feeder's construction repeats on every one of its monthly rows, so a smaller limit would let a tree single out one feeder and memorise its record.
+
+**Test.** The most recent 12 months are held out. The model is fitted on the months before them and scored on the held-out feeder-months with log-loss, the Brier score and AUC. The benchmark is each feeder's own historical rate: the share of its earlier months that had an outage, with one month added each way so it is never exactly 0 or 1. The API also returns the mean log-loss difference with its standard error, and the page says in words whether the difference is more than noise. The ranking shown to the user comes from a second fit on all months.
+
+**Result on the demo data** (432 held-out feeder-months): log-loss 0.600 against 0.603 for the historical rate, Brier score 0.206 against 0.207, AUC 0.708 against 0.682. The model ranks feeders better; the gain in log-loss (0.003, standard error 0.009) is inside the noise. The benchmark is hard to beat here because most of a feeder's risk in this data is fixed over time, which is exactly what a historical rate captures. This shows the method working on synthetic data, not real-world accuracy.
+
+### 5.6 Meter data coverage
 
 ```
 expected intervals = meters in scope × hours in the window
@@ -266,7 +294,9 @@ flowchart LR
 
 ### Seed data
 
-`server/src/seed/` generates the demo data from a seeded random number generator, so every run produces the same rows: 6 substations, 36 feeders, 59 months of load, about 1,360 outages including ten storm days, and 216 meters with two deliveries of hourly readings (about 71,500 rows). Bulk rows are inserted with `unnest()` arrays: one statement per table.
+`server/src/seed/` generates the demo data from a seeded random number generator, so every run produces the same rows: 6 substations, 36 feeders, 59 months of load, 1,361 outages including ten storm days, and 216 meters with two deliveries of hourly readings (71,539 rows). Bulk rows are inserted with `unnest()` arrays: one statement per table.
+
+Routine outages are spread over feeders in proportion to three things: line exposure (mostly overhead miles), equipment age, and a per-feeder factor that no column records. The age effect is a threshold: the failure rate is flat for 38 years, then rises to 2.5 times by year 42. That is the non-linear signal the outage-risk model is meant to find, and the unrecorded factor is noise it cannot explain. Feeder install years and the allocation use a second random stream, so adding them left the loads, the outage times and the meter data exactly as they were.
 
 ## 7. Front end
 
@@ -306,6 +336,8 @@ flowchart LR
 | SQL written by hand with `node-postgres` | An ORM (Prisma, Sequelize) | The queries are analytical (filtered aggregates, lateral joins, `DISTINCT ON`). They are clearer in SQL, and an ORM would be bypassed for most of them. |
 | Compute indices on request | Materialized views, nightly summary tables | Requests take milliseconds at this size and results are never stale. Summary tables are the next step when the data grows. |
 | Holt-Winters | ARIMA, regression on weather, machine-learning models | Fits trend-plus-season data, needs no extra inputs, and is explainable. The backtest shows whether it earns its place. |
+| Boosted one-split trees for outage risk | Logistic regression; deeper trees; a library such as XGBoost | A straight-line model cannot follow a threshold. Deeper trees and a library would fit interactions too, but the contributions would then need an approximation (SHAP) and a second runtime. One-split trees keep the explanation exact and the algorithm short enough to read and test. |
+| Fit the risk model on request | A stored, versioned model | Fitting takes tens of milliseconds at this size and the scores always reflect the current outage records. A stored model with a training date becomes necessary when fitting is slow or predictions must be reproducible later. |
 | Forecast model in JavaScript | A Python service | One runtime to deploy. A Python service becomes worthwhile when models need its libraries. |
 | Append-only meter readings | Update rows in place | Keeps history reproducible and makes "what changed" a query. |
 | Plain JavaScript with JSDoc | TypeScript | Fewer moving parts for a small code base. TypeScript is the natural next step as it grows. |
@@ -319,4 +351,5 @@ flowchart LR
 - Customers served per feeder is a single current value; a real system tracks it over time.
 - The capacity screen uses a thermal rating only.
 - Meter data covers one two-week window for a sample of meters.
+- The outage-risk model has one held-out year of 432 feeder-months, too few to separate it from the benchmark on log-loss. It has no weather or vegetation inputs, and it treats the month that holds the latest outage as complete.
 - Next: single sign-on and roles; scheduled ingestion in place of manual CSV upload; weather-normalised load forecasting; summary tables for larger data; end-to-end browser tests.

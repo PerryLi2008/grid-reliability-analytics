@@ -54,6 +54,37 @@ T_MED = exp(alpha + 2.5 * beta)`}
         result.
       </p>
 
+      <h2>Feeder outage risk</h2>
+      <p>
+        The Risk page estimates, for each feeder, the chance of at least one sustained outage in the coming month. The
+        inputs are the feeder&apos;s overhead and underground line miles, the age of its equipment, the number of
+        sustained outages in the 12 months before, and the calendar month. Every input for a month comes from earlier
+        months or is known ahead of time, so a prediction never sees the month it predicts.
+      </p>
+      <p>
+        The model is a set of gradient-boosted decision trees. It starts from the overall outage rate and adds 300
+        very small trees one at a time. Each tree asks one yes-or-no question about one input (for example, &quot;is
+        the equipment older than 41 years?&quot;) and moves the score up or down a little to correct what the trees
+        before it still get wrong. Because every tree uses a single input, the final score is a sum of one effect per
+        input: that is why the page can say exactly how much each input raised or lowered a feeder&apos;s odds, and
+        the steps in those effects let the model follow a threshold that a straight-line model would smooth over.
+      </p>
+      <p>
+        The model is tested on the most recent 12 months, which are held out while it is fitted on the months before
+        them. Its predictions are compared with the simplest reasonable benchmark: the share of a feeder&apos;s own
+        earlier months that had an outage. Log-loss and the Brier score measure how good the probabilities are (lower
+        is better); AUC measures how well feeders are ranked (0.5 is chance, 1 is perfect). The settings are fixed in
+        advance and nothing is tuned on the test months.
+      </p>
+      <p>
+        <strong>
+          These results show the method working on synthetic data. They are not evidence of real-world accuracy.
+        </strong>{' '}
+        The data generator has an equipment-age threshold and a seasonal pattern built into it for the model to find.
+        On real outage records the inputs, the size of the effects and the result against the benchmark would all have
+        to be established again.
+      </p>
+
       <h2>Meter data coverage</h2>
       <p>
         Smart-meter readings arrive in deliveries. A later delivery can add intervals that were missing or correct a

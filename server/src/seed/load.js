@@ -33,10 +33,12 @@ export async function loadDataset(data) {
     );
     await client.query(
       `INSERT INTO grid.feeder
-              (substation_id, code, voltage_kv, customers_served, rating_mva, circuit_miles, overhead_pct)
-       SELECT s.substation_id, u.code, u.kv, u.customers, u.rating, u.miles, u.overhead
-         FROM unnest($1::text[], $2::text[], $3::numeric[], $4::int[], $5::numeric[], $6::numeric[], $7::numeric[])
-              AS u (substation_code, code, kv, customers, rating, miles, overhead)
+              (substation_id, code, voltage_kv, customers_served, rating_mva, circuit_miles, overhead_pct,
+               install_year)
+       SELECT s.substation_id, u.code, u.kv, u.customers, u.rating, u.miles, u.overhead, u.install_year
+         FROM unnest($1::text[], $2::text[], $3::numeric[], $4::int[], $5::numeric[], $6::numeric[], $7::numeric[],
+                     $8::int[])
+              AS u (substation_code, code, kv, customers, rating, miles, overhead, install_year)
          JOIN grid.substation s ON s.code = u.substation_code
         ORDER BY u.code`,
       [
@@ -47,6 +49,7 @@ export async function loadDataset(data) {
         data.feeders.map((f) => f.rating_mva),
         data.feeders.map((f) => f.circuit_miles),
         data.feeders.map((f) => f.overhead_pct),
+        data.feeders.map((f) => f.install_year),
       ],
     );
     await client.query(

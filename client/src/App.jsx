@@ -7,10 +7,12 @@ import Feeders from './pages/Feeders.jsx';
 import MeterData from './pages/MeterData.jsx';
 import Methods from './pages/Methods.jsx';
 import Outages from './pages/Outages.jsx';
+import Risk from './pages/Risk.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/feeders', label: 'Feeders' },
+  { to: '/risk', label: 'Risk' },
   { to: '/outages', label: 'Outages' },
   { to: '/meter-data', label: 'Meter data' },
   { to: '/import', label: 'Data import' },
@@ -42,6 +44,7 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/feeders" element={<Feeders />} />
           <Route path="/feeders/:id" element={<FeederDetail />} />
+          <Route path="/risk" element={<Risk />} />
           <Route path="/outages" element={<Outages />} />
           <Route path="/meter-data" element={<MeterData />} />
           <Route path="/import" element={<DataImport />} />

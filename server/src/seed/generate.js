@@ -100,6 +100,21 @@ function* months() {
   }
 }
 
+/**
+ * How much more often a feeder's equipment fails as it ages: nothing changes
+ * for the first 38 years, then the rate climbs to 2.5 times by year 42 and
+ * stays there. This threshold is the non-linear effect the outage-risk model
+ * is expected to find.
+ */
+export const agingFactor = (ageYears) => 1 + 1.5 * Math.min(1, Math.max(0, (ageYears - 38) / 4));
+
+/** Routine (non-storm) outages per year from line exposure alone. */
+function exposureRate(feeder) {
+  const overheadMiles = (feeder.circuit_miles * feeder.overhead_pct) / 100;
+  const undergroundMiles = feeder.circuit_miles - overheadMiles;
+  return 1.5 + 0.3 * overheadMiles + 0.05 * undergroundMiles;
+}
+
 const daysInMonth = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 const round = (value, digits) => Number(value.toFixed(digits));
 
@@ -138,11 +153,22 @@ export function generate(seed = 42) {
     }
   }
 
+  // Risk attributes are drawn from a second random stream, so adding them
+  // leaves every draw of the main stream (loads, outage times, meters) as it
+  // was. `frailty` stands for everything about a feeder that no column
+  // records; it is noise as far as a model is concerned.
+  const risk = helpers(mulberry32(seed + 1000));
+  for (const feeder of feeders) {
+    feeder.install_year = risk.int(1968, 2012);
+    feeder.frailty = risk.logNormal(1, 0.2);
+  }
+
   const loads = [];
   const outages = [];
+  const outageKey = (feederCode, startedAt) => `${feederCode}|${startedAt.getTime()}`;
   const usedKeys = new Set();
   const addOutage = (outage) => {
-    const key = `${outage.feederCode}|${outage.started_at.getTime()}`;
+    const key = outageKey(outage.feederCode, outage.started_at);
     if (usedKeys.has(key)) return;
     usedKeys.add(key);
     outages.push(outage);
@@ -166,10 +192,7 @@ export function generate(seed = 42) {
         energy_mwh: round(peak * days * 24 * feeder.loadFactor, 1),
       });
 
-      const overheadMiles = (feeder.circuit_miles * feeder.overhead_pct) / 100;
-      const undergroundMiles = feeder.circuit_miles - overheadMiles;
-      const perYear = 1.5 + 0.3 * overheadMiles + 0.05 * undergroundMiles;
-      const count = r.poisson((perYear / 12) * OUTAGE_SHAPE[month - 1]);
+      const count = r.poisson((exposureRate(feeder) / 12) * OUTAGE_SHAPE[month - 1]);
       for (let i = 0; i < count; i += 1) {
         const cause = r.weighted(CAUSES);
         const momentary = random() < 0.08;
@@ -185,6 +208,7 @@ export function generate(seed = 42) {
           restored_at: new Date(started.getTime() + Math.round(minutes * 60) * 1000),
           customers_interrupted: Math.max(1, Math.round(feeder.customers_served * share)),
           notes: null,
+          routine: { year, share },
         });
       }
     }
@@ -213,6 +237,38 @@ export function generate(seed = 42) {
         });
       }
     }
+  }
+
+  // The loop above fixes how many routine outages the system has and when.
+  // Which feeder each one lands on is drawn here, in proportion to the
+  // feeder's exposure, its equipment age in that year and its frailty. Old
+  // feeders take a larger share and young ones a smaller share, and the total
+  // number of outages stays what it was. Storm outages keep their feeder.
+  const taken = new Set(outages.filter((o) => !o.routine).map((o) => outageKey(o.feederCode, o.started_at)));
+  const weightsByYear = new Map();
+  const weightsFor = (year) => {
+    if (!weightsByYear.has(year)) {
+      weightsByYear.set(
+        year,
+        feeders.map((feeder) => ({
+          feeder,
+          weight: exposureRate(feeder) * agingFactor(year - feeder.install_year) * feeder.frailty,
+        })),
+      );
+    }
+    return weightsByYear.get(year);
+  };
+  for (const outage of outages) {
+    if (!outage.routine) continue;
+    const { year, share } = outage.routine;
+    delete outage.routine;
+    let feeder;
+    do {
+      ({ feeder } = risk.weighted(weightsFor(year)));
+    } while (taken.has(outageKey(feeder.code, outage.started_at)));
+    taken.add(outageKey(feeder.code, outage.started_at));
+    outage.feederCode = feeder.code;
+    outage.customers_interrupted = Math.max(1, Math.round(feeder.customers_served * share));
   }
 
   outages.sort((a, b) => a.started_at - b.started_at);
