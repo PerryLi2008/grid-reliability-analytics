@@ -161,7 +161,7 @@ The model ranks feeders better than the benchmark. Its probabilities are only ma
 npm test
 ```
 
-- **Server (77 tests):** unit tests for the modeling and ETL functions (including the boosting algorithm and the rule that a prediction only uses earlier months), and API tests that run every endpoint against a real PostgreSQL test database loaded with a small data set whose expected results are worked out by hand in the test file.
+- **Server (76 tests):** unit tests for the modeling and ETL functions (including the boosting algorithm and the rule that a prediction only uses earlier months), and API tests that run every endpoint against a real PostgreSQL test database loaded with a small data set whose expected results are worked out by hand in the test file.
 - **Client (21 tests):** formatters, the sortable table, the KPI tile, the outage form (validation, payload, server errors) and the risk page's driver ranking.
 
 The API tests rebuild the test database on each run and refuse to run against a database whose name does not end in `_test`.
