@@ -1,0 +1,11 @@
+feeder_code,cause_code,started_at,restored_at,customers_interrupted,notes
+CDR-101,VEG,2026-12-01T07:42:00-05:00,2026-12-01T09:15:00-05:00,84,Limb on primary near pole 41
+CDR-104,EQP,2026-12-02T13:05:00-05:00,2026-12-02T15:40:00-05:00,212,Failed lightning arrester
+HBV-102,ANM,2026-12-03T06:18:00-05:00,2026-12-03T07:02:00-05:00,37,Squirrel on transformer bushing
+MLB-103,WTH,2026-12-05T16:30:00-05:00,2026-12-05T21:10:00-05:00,460,Wind gusts; conductor down
+MLB-103,WTH,2026-12-05T16:30:00-05:00,2026-12-05T19:00:00-05:00,120,Same event entered twice
+OKH-106,PLN,2026-12-08T09:00:00-05:00,2026-12-08T11:30:00-05:00,55,Pole replacement
+PNR-105,PUB,2026-12-09T22:47:00-05:00,2026-12-10T02:20:00-05:00,310,Vehicle struck pole
+STP-104,EQP,2026-12-10T11:12:00-05:00,2026-12-10T10:40:00-05:00,95,Restored before start
+XYZ-900,VEG,2026-12-10T08:00:00-05:00,2026-12-10T09:00:00-05:00,40,Feeder code not in the system
+STP-102,UNK,2026-12-10T14:00:00-05:00,2026-12-10T14:55:00-05:00,99999,More customers than the feeder serves

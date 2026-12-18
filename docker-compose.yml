@@ -1,0 +1,32 @@
+# Local stack: PostgreSQL plus the application on http://localhost:4000.
+# The password here is for local development only.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: grid_app
+      POSTGRES_PASSWORD: grid_app_dev
+      POSTGRES_DB: grid_reliability
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grid_app -d grid_reliability"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://grid_app:grid_app_dev@db:5432/grid_reliability
+      PORT: "4000"
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
